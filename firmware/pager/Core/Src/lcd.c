@@ -60,17 +60,23 @@ void set_pixel_LCD(int x, int y, int colour) {
 	if (x >= 128 || y >= 128 || x < 0 || y < 0) {
 		return;
 	}
-	int byte = x / 8;
-	int bit = x % 8;
+
+	// Rotation issue patch
+	int px = 127 - y;   // panel x
+	int py = x;         // panel y
+	//
+
+	int byte = px / 8;
+	int bit = px % 8;
 
 	uint8_t mask = 1 << bit;    // bit = 2 -> 0b00000100
 	if (colour == LCD_BLACK) {
-		framebuffer[y][x / 8] =  framebuffer[y][x / 8] & ~(mask);
+		framebuffer[py][px / 8] =  framebuffer[py][px / 8] & ~(mask);
 	} else {
-		framebuffer[y][x / 8] =  framebuffer[y][x / 8] | (mask);
+		framebuffer[py][px / 8] =  framebuffer[py][px / 8] | (mask);
 	}
 
-	dirty[y] = 1; 	// the line that now needs updating
+	dirty[py] = 1; 	// the line that now needs updating
 	return;
 }
 
