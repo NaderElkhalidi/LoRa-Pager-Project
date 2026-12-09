@@ -14,19 +14,32 @@ extern SPI_HandleTypeDef hspi1;
 extern LPTIM_HandleTypeDef hlptim1;
 
 static uint8_t framebuffer[128][16];   // [line][byte]: 128 x 16 = 2048 bytes
-static uint8_t dirty[16];              // 1 bit per line: 128 bits = 16 bytes
+static uint8_t dirty[128];   // dirty[y] = 1 means line y needs sending
 
-void clear_LCD(void) {
+// The following are exclusive to this driver
+static void lcd_select(void) {
 	HAL_GPIO_WritePin(LCD_SCS_GPIO_Port, LCD_SCS_Pin, GPIO_PIN_SET);
 	for (volatile uint32_t i = 0; i < 100; i++) { }	// roughly a 10us delay
-	uint8_t command[] = {0x04, 0x00};		// 0x04 for clear, then 0x00 for an extra delay
-	HAL_SPI_Transmit(&hspi1, command, 2, 10);
+
+	return;
+}
+
+static void lcd_deselect(void) {
 	for (volatile uint32_t i = 0; i < 50; i++) { }	// roughly a 5us delay
 	HAL_GPIO_WritePin(LCD_SCS_GPIO_Port, LCD_SCS_Pin, GPIO_PIN_RESET);
 	for (volatile uint32_t i = 0; i < 100; i++) { }	// roughly a 10us delay
+
+	return;
+}
+//
+
+void clear_LCD(void) {
+	lcd_select();
+	uint8_t command[] = {0x04, 0x00};		// 0x04 for clear, then 0x00 for an extra delay
+	HAL_SPI_Transmit(&hspi1, command, 2, 10);
+	lcd_deselect();
 	memset(framebuffer, 0xFF, sizeof framebuffer);   // all pixels white (1 = white)
 	memset(dirty, 0x00, sizeof dirty);               // nothing needs sending
-
 
 	return;
 }
@@ -38,6 +51,52 @@ void init_LCD(void) {
 	for (volatile uint32_t i = 0; i < 400; i++) { }	// roughly a 40us delay
 	HAL_LPTIM_PWM_Start(&hlptim1, 32767, 16383);	// extcomin 1Hz PWM wave
 	for (volatile uint32_t i = 0; i < 400; i++) { }	// roughly a 40us delay
+
+	return;
+}
+
+void set_pixel_LCD(int x, int y, int colour) {
+	// staying within the display bounds
+	if (x >= 128 || y >= 128 || x < 0 || y < 0) {
+		return;
+	}
+	int byte = x / 8;
+	int bit = x % 8;
+
+	uint8_t mask = 1 << bit;    // bit = 2 -> 0b00000100
+	if (colour == LCD_BLACK) {
+		framebuffer[y][x / 8] =  framebuffer[y][x / 8] & ~(mask);
+	} else {
+		framebuffer[y][x / 8] =  framebuffer[y][x / 8] | (mask);
+	}
+
+	dirty[y] = 1; 	// the line that now needs updating
+	return;
+}
+
+void update_LCD(void) {
+	uint8_t mode = 0x01;
+	lcd_select();
+	HAL_SPI_Transmit(&hspi1, &mode, 1, 10);
+
+	for (int y = 0; y < 128; y++) {
+		// search for dirty lines
+		if (dirty[y] == 1) {
+			uint8_t packet[18];
+			packet[0] = y + 1;
+			for (int i = 0; i < 16; i++) {
+			    packet[1 + i] = framebuffer[y][i];
+			}
+			packet[17] = 0x00;
+			HAL_SPI_Transmit(&hspi1, packet, 18, 10);
+		}
+
+	}
+
+	mode = 0x00;
+	HAL_SPI_Transmit(&hspi1, &mode, 1, 10);
+	lcd_deselect();
+	memset(dirty, 0x00, sizeof dirty);
 
 	return;
 }
