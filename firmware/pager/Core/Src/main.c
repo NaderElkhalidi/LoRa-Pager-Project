@@ -21,7 +21,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include "lcd.c"
+#include "lcd.h"
 
 
 /* USER CODE END Includes */
@@ -112,6 +112,9 @@ int main(void)
   MX_USART2_UART_Init();
   MX_LPTIM1_Init();
   /* USER CODE BEGIN 2 */
+
+  init_LCD();
+  clear_LCD();
 
   /* USER CODE END 2 */
 
