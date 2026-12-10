@@ -22,7 +22,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "lcd.h"
-#include "font.h"
+//#include "font.h"
 
 
 /* USER CODE END Includes */
@@ -116,15 +116,11 @@ int main(void)
 
   init_LCD();
   clear_LCD();
-  for (int x = 64; x < 128; x++) {
-      set_pixel_LCD(x, 64, LCD_BLACK);
-  }
-  for (int y = 64; y < 84;  y++) {
-      set_pixel_LCD(64, y, LCD_BLACK);
-  }
+
+  draw_char_LCD(50, 50, 'N', &font_bold);
+
   update_LCD();
 
-//  set_pixel_LCD(0, 0, LCD_BLACK);
 
   /* USER CODE END 2 */
 

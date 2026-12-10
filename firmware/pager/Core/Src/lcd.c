@@ -8,6 +8,7 @@
 
 #include "main.h"
 #include "lcd.h"
+#include "font.h"
 #include <string.h>
 
 extern SPI_HandleTypeDef hspi1;
@@ -104,5 +105,20 @@ void update_LCD(void) {
 	lcd_deselect();
 	memset(dirty, 0x00, sizeof dirty);
 
+	return;
+}
+
+void draw_char_LCD(int x, int y, char c, const font_t *font) {
+	for (int row = 0; row < font->height; row++) {
+		uint8_t bits = font_row(font, c, row);
+		for (int col = 0; col < font->width; col++) {
+			int bit_number = font->width - 1 - col;
+			uint8_t mask = 1 << bit_number;
+			if ((bits & mask) != 0) {
+				// pixel found that needs changing
+				set_pixel_LCD(x + col, y + row, LCD_BLACK);
+			}
+		}
+	}
 	return;
 }
