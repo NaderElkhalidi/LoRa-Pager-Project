@@ -18,6 +18,7 @@ void init_LCD(void);
 void set_pixel_LCD(int x, int y, int colour);
 void update_LCD(void);
 void draw_char_LCD(int x, int y, char c, const font_t *font);
+void draw_string_LCD(int x, int y, const char *text, const font_t *font);
 
 #endif /* INC_LCD_H_ */
 

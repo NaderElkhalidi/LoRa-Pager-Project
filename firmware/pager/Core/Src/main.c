@@ -117,7 +117,7 @@ int main(void)
   init_LCD();
   clear_LCD();
 
-  draw_char_LCD(50, 50, 'N', &font_bold);
+  draw_string_LCD(50, 50, "test", &font_bold);
 
   update_LCD();
 
