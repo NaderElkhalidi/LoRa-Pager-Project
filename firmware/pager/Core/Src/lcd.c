@@ -126,7 +126,12 @@ void draw_char_LCD(int x, int y, char c, const font_t *font) {
 void draw_string_LCD(int x, int y, const char *text, const font_t *font) {
 	for (int i = 0; text[i] != '\0'; i++) {
 	    draw_char_LCD(x + i*font->width, y, text[i], font);
+	    int char_x = x + i * font->width;
+	    if (char_x + font->width > 128) {
+	        break;      // the rest won't fit, stop the loop here
+	    }
 	}
+
 
 	return;
 }
