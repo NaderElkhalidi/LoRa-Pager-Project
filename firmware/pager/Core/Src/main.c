@@ -118,11 +118,9 @@ int main(void)
   init_LCD();
   clear_LCD();
 
-  draw_string_LCD(50, 50, "test", &font_bold);
+//  draw_string_LCD(50, 50, "test", &font_bold);
 
   update_LCD();
-//  motor_start(4000);
-
 
 
   /* USER CODE END 2 */
@@ -131,9 +129,7 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-	  if (HAL_GPIO_ReadPin(BTN_SELECT_GPIO_Port, BTN_SELECT_Pin) == 0) {
-		  motor_start(500);
-	  }
+
 	  motor_update();
     /* USER CODE END WHILE */
 
@@ -496,7 +492,7 @@ static void MX_GPIO_Init(void)
 
   /*Configure GPIO pins : BTN_SELECT_Pin BTN_DOWN_Pin */
   GPIO_InitStruct.Pin = BTN_SELECT_Pin|BTN_DOWN_Pin;
-  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+  GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
   GPIO_InitStruct.Pull = GPIO_PULLUP;
   HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 
@@ -541,7 +537,7 @@ static void MX_GPIO_Init(void)
 
   /*Configure GPIO pin : BTN_UP_Pin */
   GPIO_InitStruct.Pin = BTN_UP_Pin;
-  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+  GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
   GPIO_InitStruct.Pull = GPIO_PULLUP;
   HAL_GPIO_Init(BTN_UP_GPIO_Port, &GPIO_InitStruct);
 
