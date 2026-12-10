@@ -8,10 +8,7 @@
 #ifndef INC_MOTOR_H_
 #define INC_MOTOR_H_
 
-
-
-#endif /* INC_MOTOR_H_ */
-
 void motor_start(int time_on);	// time in ms
 void motor_update();
 
+#endif /* INC_MOTOR_H_ */

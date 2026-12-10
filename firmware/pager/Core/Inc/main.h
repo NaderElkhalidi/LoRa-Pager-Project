@@ -63,8 +63,10 @@ void Error_Handler(void);
 #define SWO_GPIO_Port GPIOB
 #define BTN_SELECT_Pin GPIO_PIN_5
 #define BTN_SELECT_GPIO_Port GPIOB
+#define BTN_SELECT_EXTI_IRQn EXTI9_5_IRQn
 #define BTN_DOWN_Pin GPIO_PIN_6
 #define BTN_DOWN_GPIO_Port GPIOB
+#define BTN_DOWN_EXTI_IRQn EXTI9_5_IRQn
 #define FG_ALRT_Pin GPIO_PIN_7
 #define FG_ALRT_GPIO_Port GPIOB
 #define RF_SW_1_Pin GPIO_PIN_8
@@ -99,6 +101,7 @@ void Error_Handler(void);
 #define SWCLK_GPIO_Port GPIOA
 #define BTN_UP_Pin GPIO_PIN_15
 #define BTN_UP_GPIO_Port GPIOA
+#define BTN_UP_EXTI_IRQn EXTI15_10_IRQn
 
 /* USER CODE BEGIN Private defines */
 
