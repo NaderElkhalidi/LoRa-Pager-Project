@@ -23,6 +23,7 @@
 /* USER CODE BEGIN Includes */
 #include "lcd.h"
 //#include "font.h"
+#include "motor.h"
 
 
 /* USER CODE END Includes */
@@ -120,6 +121,8 @@ int main(void)
   draw_string_LCD(50, 50, "test", &font_bold);
 
   update_LCD();
+//  motor_start(4000);
+
 
 
   /* USER CODE END 2 */
@@ -128,6 +131,10 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
+	  if (HAL_GPIO_ReadPin(BTN_SELECT_GPIO_Port, BTN_SELECT_Pin) == 0) {
+		  motor_start(500);
+	  }
+	  motor_update();
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
