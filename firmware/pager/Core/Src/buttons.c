@@ -6,7 +6,7 @@
  */
 #include "main.h"
 #include "buttons.h"
-#include "motor.h"
+//#include "motor.h"
 
 #define DEBOUNCE_MS 30
 
@@ -18,6 +18,9 @@ static volatile uint8_t BTN_DOWN_status = 0;
 static volatile uint32_t BTN_SELECT_edge_time;
 static volatile uint32_t BTN_UP_edge_time ;
 static volatile uint32_t BTN_DOWN_edge_time;
+
+//
+static uint8_t pressed[BUTTON_COUNT];
 
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
     if (GPIO_Pin == BTN_SELECT_Pin) {
@@ -42,24 +45,39 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
 }
 
 void button_update(void) {
-	if ((BTN_SELECT_status == 1) && ((HAL_GetTick() - BTN_UP_edge_time) >= DEBOUNCE_MS)) {
-		/// => real press
-		motor_start(100);
-		///
+	if ((BTN_SELECT_status == 1) && ((HAL_GetTick() - BTN_SELECT_edge_time) >= DEBOUNCE_MS)) {
+		if (HAL_GPIO_ReadPin(BTN_SELECT_GPIO_Port, BTN_SELECT_Pin) == GPIO_PIN_RESET) {
+			/// => real press
+			pressed[BTN_SELECT] = 1;
+			///
+		}
 		BTN_SELECT_status = 0;
 	}
 	if ((BTN_UP_status == 1) && ((HAL_GetTick() - BTN_UP_edge_time) >= DEBOUNCE_MS)) {
-		/// => real press
-		motor_start(100);
-		///
+		if (HAL_GPIO_ReadPin(BTN_UP_GPIO_Port, BTN_UP_Pin) == GPIO_PIN_RESET) {
+			/// => real press
+			pressed[BTN_UP] = 1;
+			///
+		}
 		BTN_UP_status = 0;
 	}
 	if ((BTN_DOWN_status == 1) && ((HAL_GetTick() - BTN_DOWN_edge_time) >= DEBOUNCE_MS)) {
-		/// => real press
-		motor_start(100);
-		///
+		if (HAL_GPIO_ReadPin(BTN_DOWN_GPIO_Port, BTN_DOWN_Pin) == GPIO_PIN_RESET) {
+			/// => real press
+			pressed[BTN_DOWN] = 1;
+			///
+		}
 		BTN_DOWN_status = 0;
 	}
 
 	return;
+}
+
+int button_pressed(button_t button) {
+	if (pressed[button] == 1) {
+		pressed[button] = 0;  //"used up", the next call returns 0
+		return 1;
+	} else {
+		return 0;
+	}
 }

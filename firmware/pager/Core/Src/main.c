@@ -132,6 +132,15 @@ int main(void)
 
 	  motor_update();
 	  button_update();
+	  if (button_pressed(BTN_SELECT)) {
+	      motor_start(100);
+	  }
+	  if (button_pressed(BTN_UP)) {
+	      motor_start(100);
+	  }
+	  if (button_pressed(BTN_DOWN)) {
+	      motor_start(100);
+	  }
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
