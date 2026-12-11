@@ -123,6 +123,7 @@ int main(void)
 
   init_LCD();
   clear_LCD();
+  radio_init();
 
   char text[20];
   snprintf(text, sizeof text, "Mode: %d", radio_get_mode());

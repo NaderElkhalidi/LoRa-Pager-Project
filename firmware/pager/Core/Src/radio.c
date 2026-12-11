@@ -11,7 +11,22 @@
 extern SUBGHZ_HandleTypeDef hsubghz;
 
 void radio_init(void) {
+	uint8_t standby_rc[] = { 0x00 };	// standby using the RC oscillator (RM0453)
+	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_SET_STANDBY, standby_rc, 1);
 
+	uint8_t tcxo_mode[] = { 0x06, 0x00, 0x00, 0x40 };	// 3V, 1ms settle time (64 x 15.625us)
+	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_SET_TCXOMODE, tcxo_mode, 4);
+
+	HAL_SUBGHZ_WriteRegister(&hsubghz, 0x0911, 0x00);	// turn off the internal load capacitors (not needed with a TCXO)
+
+	uint8_t calibrate_all[] = { 0x7F };	// calibrate all radio blocks, using the TCXO as the reference
+	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_CALIBRATE, calibrate_all, 1);
+
+	uint8_t clear_errors[] = { 0x00, 0x00 };	// clear the start-up error flags (TCXO start error is expected)
+	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_CLR_ERROR, clear_errors, 2);
+
+	uint8_t standby_hse32[] = { 0x01 };	// standby using the TCXO (HSE32), mode should now read 3
+	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_SET_STANDBY, standby_hse32, 1);
 
 	return;
 }
