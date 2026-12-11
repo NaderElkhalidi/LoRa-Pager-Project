@@ -21,9 +21,11 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include <stdio.h>
 #include "lcd.h"
 #include "motor.h"
 #include "buttons.h"
+#include "radio.h"
 
 
 /* USER CODE END Includes */
@@ -122,8 +124,10 @@ int main(void)
   init_LCD();
   clear_LCD();
 
-//  draw_string_LCD(50, 50, "test", &font_bold);
-  draw_string_LCD(50, 50, "Nader", &font_bold);
+  char text[20];
+  snprintf(text, sizeof text, "Mode: %d", radio_get_mode());
+  draw_string_LCD(0, 0, text, &font_medium);
+
   update_LCD();
 
 
