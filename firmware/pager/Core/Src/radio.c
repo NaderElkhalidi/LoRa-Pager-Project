@@ -28,6 +28,12 @@ void radio_init(void) {
 	uint8_t standby_hse32[] = { 0x01 };	// standby using the TCXO (HSE32), mode should now read 3
 	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_SET_STANDBY, standby_hse32, 1);
 
+	uint8_t power_regulator[] = { 0x01 }; //  SMPS//DC-DC (more efficient than an LDO)
+	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_SET_REGULATORMODE, power_regulator, 1);
+
+	uint8_t packet_type[] = { 0x01 }; // LoRa = 0x01
+	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_SET_PACKETTYPE, packet_type, 1);
+
 	return;
 }
 
