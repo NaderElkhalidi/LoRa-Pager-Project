@@ -31,21 +31,39 @@ void radio_init(void) {
 	uint8_t packet_type[] = { 0x01 }; // LoRa = 0x01
 	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_SET_PACKETTYPE, packet_type, 1);
 
-	uint8_t calibrate_image[] = { 0xE1, 0xE9 };
+	uint8_t calibrate_image[] = { 0xE1, 0xE9 };	// image calibration for the 902-928 MHz band
 	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_CALIBRATEIMAGE, calibrate_image, 2);
+
+	uint8_t buffer_base[] = { 0x00, 0x00 };	// TX and RX both start at 0 in the 256 byte buffer (never TX and RX at once)
+	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_SET_BUFFERBASEADDRESS, buffer_base, 2);
+
+	uint8_t radio_modulation_params[] = { 0x09, 0x04, 0x01, 0x00 };	// SF9, 125kHz BW, CR 4/5, LDRO off (only needed for SF11+)
+	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_SET_MODULATIONPARAMS, radio_modulation_params, 4);
+
+	uint8_t radio_packet_params[] = { 0x00, 0x08, 0x00, 0xFF, 0x01, 0x00 };	// 8 symbol preamble, explicit header, max 255 bytes, CRC on, IQ standard
+	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_SET_PACKETPARAMS, radio_packet_params, 6);
+
+	HAL_SUBGHZ_WriteRegister(&hsubghz, 0x0740, 0x14);	// LoRa sync word, high byte
+	HAL_SUBGHZ_WriteRegister(&hsubghz, 0x0741, 0x24);	// LoRa sync word, low byte (0x1424 = private network, same as the Nucleo)
+
+	uint8_t power_amp_config[] = { 0x02, 0x02, 0x00, 0x01 };	// HP PA, duty 0x02, hpMax 0x02 -> ~+14dBm (RM0453 PA table)
+	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_SET_PACONFIG, power_amp_config, 4);
+
+	uint8_t tx_params_config[] = { 0x16, 0x04 };	// power 22 (limited to ~14dBm by the PA config above), 200us ramp
+	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_SET_TXPARAMS, tx_params_config, 2);
 
 	uint8_t standby_hse32[] = { 0x01 };	// standby using the TCXO (HSE32), mode should now read 3
 	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_SET_STANDBY, standby_hse32, 1);
 
-	radio_set_frequency(916800000);
+	radio_set_frequency(916800000);	// 916.8 MHz, same channel as the Nucleo
 
 	return;
 }
 
 void radio_set_frequency(uint64_t frequency) {
-	frequency = frequency << 25;
+	frequency = frequency << 25;	// RM0453: register = frequency x 2^25 / 32MHz (64 bit so it doesn't overflow)
 	uint32_t freq2 = frequency / 32000000;
-	uint8_t bytes[] = {((freq2 >> 24) & 0xFF), ((freq2 >> 16) & 0xFF), ((freq2 >> 8) & 0xFF), (freq2 & 0xFF)};
+	uint8_t bytes[] = {((freq2 >> 24) & 0xFF), ((freq2 >> 16) & 0xFF), ((freq2 >> 8) & 0xFF), (freq2 & 0xFF)};	// MSB first
 	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_SET_RFFREQUENCY, bytes, 4);
 	return;
 }
@@ -76,4 +94,12 @@ uint8_t radio_get_mode(void) {
 	mode = mode & 0b111;
 
 	return mode;
+}
+
+uint16_t radio_get_errors(void) {
+	uint8_t error_bytes[2] = { 0, 0 };
+	HAL_SUBGHZ_ExecGetCmd(&hsubghz, RADIO_GET_ERROR, error_bytes, 2);
+	uint16_t errors = (error_bytes[0] << 8) | error_bytes[1];
+
+	return errors;
 }

@@ -126,9 +126,11 @@ int main(void)
   radio_init();
 
   char text[20];
+  char text1[20];
   snprintf(text, sizeof text, "Mode: %d", radio_get_mode());
+  snprintf(text1, sizeof text1, "Err: %04X", radio_get_errors());
   draw_string_LCD(0, 0, text, &font_medium);
-
+  draw_string_LCD(0, 16, text1, &font_medium);
   update_LCD();
 
 
