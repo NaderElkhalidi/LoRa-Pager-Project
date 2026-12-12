@@ -9,6 +9,7 @@
 #define INC_RADIO_H_
 
 void radio_init(void);
+void radio_set_frequency(uint64_t frequency);
 uint8_t radio_get_status(void);
 uint8_t radio_get_command_status(void);
 uint8_t radio_get_mode(void);

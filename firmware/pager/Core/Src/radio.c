@@ -14,6 +14,9 @@ void radio_init(void) {
 	uint8_t standby_rc[] = { 0x00 };	// standby using the RC oscillator (RM0453)
 	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_SET_STANDBY, standby_rc, 1);
 
+	uint8_t power_regulator[] = { 0x01 }; //  SMPS//DC-DC (more efficient than an LDO)
+	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_SET_REGULATORMODE, power_regulator, 1);
+
 	uint8_t tcxo_mode[] = { 0x06, 0x00, 0x00, 0x40 };	// 3V, 1ms settle time (64 x 15.625us)
 	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_SET_TCXOMODE, tcxo_mode, 4);
 
@@ -25,15 +28,25 @@ void radio_init(void) {
 	uint8_t clear_errors[] = { 0x00, 0x00 };	// clear the start-up error flags (TCXO start error is expected)
 	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_CLR_ERROR, clear_errors, 2);
 
-	uint8_t standby_hse32[] = { 0x01 };	// standby using the TCXO (HSE32), mode should now read 3
-	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_SET_STANDBY, standby_hse32, 1);
-
-	uint8_t power_regulator[] = { 0x01 }; //  SMPS//DC-DC (more efficient than an LDO)
-	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_SET_REGULATORMODE, power_regulator, 1);
-
 	uint8_t packet_type[] = { 0x01 }; // LoRa = 0x01
 	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_SET_PACKETTYPE, packet_type, 1);
 
+	uint8_t calibrate_image[] = { 0xE1, 0xE9 };
+	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_CALIBRATEIMAGE, calibrate_image, 2);
+
+	uint8_t standby_hse32[] = { 0x01 };	// standby using the TCXO (HSE32), mode should now read 3
+	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_SET_STANDBY, standby_hse32, 1);
+
+	radio_set_frequency(916800000);
+
+	return;
+}
+
+void radio_set_frequency(uint64_t frequency) {
+	frequency = frequency << 25;
+	uint32_t freq2 = frequency / 32000000;
+	uint8_t bytes[] = {((freq2 >> 24) & 0xFF), ((freq2 >> 16) & 0xFF), ((freq2 >> 8) & 0xFF), (freq2 & 0xFF)};
+	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_SET_RFFREQUENCY, bytes, 4);
 	return;
 }
 
