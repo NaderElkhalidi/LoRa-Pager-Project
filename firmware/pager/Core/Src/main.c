@@ -153,6 +153,18 @@ int main(void)
 	  if (button_pressed(BTN_DOWN)) {
 	      motor_start(100);
 	  }
+	  uint8_t rx[256];
+	  uint8_t len = radio_read_packet(rx);
+
+	  if (len > 4) {
+	      rx[len] = '\0';                                    // end marker for draw_string_LCD
+	      clear_LCD();                                       // wipe the old message
+	      draw_string_LCD(0, 0, (char *)&rx[4], &font_medium);   // skip the 4-byte v1 header
+	      snprintf(text, sizeof text, "Len: %d", len);
+	      draw_string_LCD(0, 30, text, &font_medium);
+	      update_LCD();
+	      motor_start(150);                                  // buzz when something arrives
+	  }
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */

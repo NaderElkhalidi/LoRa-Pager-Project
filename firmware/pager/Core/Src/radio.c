@@ -136,5 +136,23 @@ void radio_start_recieve(void) {
 }
 
 void HAL_SUBGHZ_RxCpltCallback(SUBGHZ_HandleTypeDef *hsubghz) {
-	// set the flag, nothing else
+	packet_ready = 1;
+}
+
+uint8_t radio_read_packet(uint8_t *buffer) {
+	if (packet_ready == 0) {
+		return 0;
+	}
+	packet_ready = 0;
+
+	uint8_t rx_status[2];
+
+	HAL_SUBGHZ_ExecGetCmd(&hsubghz, RADIO_GET_RXBUFFERSTATUS, rx_status, 2);
+
+	uint8_t payload_length = rx_status[0];
+	uint8_t start_position = rx_status[1];
+
+	HAL_SUBGHZ_ReadBuffer(&hsubghz, start_position, buffer, payload_length);
+
+	return payload_length;
 }

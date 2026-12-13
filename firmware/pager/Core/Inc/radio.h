@@ -23,5 +23,6 @@ uint8_t radio_get_mode(void);
 uint16_t radio_get_errors(void);
 void radio_set_switch(RF_switch_state state);
 void radio_start_recieve(void);
+uint8_t radio_read_packet(uint8_t *buffer);
 
 #endif /* INC_RADIO_H_ */
