@@ -124,6 +124,7 @@ int main(void)
   init_LCD();
   clear_LCD();
   radio_init();
+  radio_start_recieve();
 
   char text[20];
   char text1[20];

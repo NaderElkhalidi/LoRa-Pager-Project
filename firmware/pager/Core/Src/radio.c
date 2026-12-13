@@ -10,6 +10,8 @@
 
 extern SUBGHZ_HandleTypeDef hsubghz;
 
+static volatile uint8_t packet_ready = 0;
+
 void radio_init(void) {
 	uint8_t standby_rc[] = { 0x00 };	// standby using the RC oscillator (RM0453)
 	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_SET_STANDBY, standby_rc, 1);
@@ -57,7 +59,10 @@ void radio_init(void) {
 
 	radio_set_frequency(916800000);	// 916.8 MHz, same channel as the Nucleo
 
-	uint8_t irq_config[] = { 0x02, 0x63,  0x02, 0x63,  0x00, 0x00,  0x00, 0x00 };	// RF interrupt config
+	uint8_t irq_config[] = { 0x02, 0x63,  0x02, 0x63,  0x00, 0x00,  0x00, 0x00 };
+	// RF interrupt configuration
+	// record and interrupt on TX done, RX done, header error, CRC error and timeout
+
 	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_CFG_DIOIRQ, irq_config, 8);
 
 	return;
@@ -73,9 +78,8 @@ void radio_set_frequency(uint64_t frequency) {
 
 uint8_t radio_get_status(void) {
 	uint8_t status = 0;
-	HAL_SUBGHZ_ExecGetCmd(&hsubghz, RADIO_GET_STATUS, &status, 1); // get the command_status and mode from
-																   // the radio.
-
+	HAL_SUBGHZ_ExecGetCmd(&hsubghz, RADIO_GET_STATUS, &status, 1);
+	// get the command_status and mode from	the radio.
 	return status;
 }
 
@@ -120,4 +124,17 @@ void radio_set_switch(RF_switch_state state) {
 	}
 
 	return;
+}
+
+void radio_start_recieve(void) {
+	radio_set_switch(RECIEVE);
+
+	uint8_t set_rx[] = { 0xFF, 0xFF, 0xFF };
+	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_SET_RX, set_rx, 3);
+
+	return;
+}
+
+void HAL_SUBGHZ_RxCpltCallback(SUBGHZ_HandleTypeDef *hsubghz) {
+	// set the flag, nothing else
 }
