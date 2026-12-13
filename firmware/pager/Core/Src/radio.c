@@ -57,6 +57,9 @@ void radio_init(void) {
 
 	radio_set_frequency(916800000);	// 916.8 MHz, same channel as the Nucleo
 
+	uint8_t irq_config[] = { 0x02, 0x63,  0x02, 0x63,  0x00, 0x00,  0x00, 0x00 };	// RF interrupt config
+	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_CFG_DIOIRQ, irq_config, 8);
+
 	return;
 }
 
@@ -102,4 +105,19 @@ uint16_t radio_get_errors(void) {
 	uint16_t errors = (error_bytes[0] << 8) | error_bytes[1];
 
 	return errors;
+}
+
+void radio_set_switch(RF_switch_state state) {
+	if (state == OFF) {
+		HAL_GPIO_WritePin(RF_SW_1_GPIO_Port, RF_SW_1_Pin, GPIO_PIN_RESET);
+		HAL_GPIO_WritePin(RF_SW_2_GPIO_Port, RF_SW_2_Pin, GPIO_PIN_RESET);
+	} else if (state == RECIEVE) {
+		HAL_GPIO_WritePin(RF_SW_1_GPIO_Port, RF_SW_1_Pin, GPIO_PIN_SET);
+		HAL_GPIO_WritePin(RF_SW_2_GPIO_Port, RF_SW_2_Pin, GPIO_PIN_RESET);
+	} else if (state == TRANSMIT) {
+		HAL_GPIO_WritePin(RF_SW_1_GPIO_Port, RF_SW_1_Pin, GPIO_PIN_RESET);
+		HAL_GPIO_WritePin(RF_SW_2_GPIO_Port, RF_SW_2_Pin, GPIO_PIN_SET);
+	}
+
+	return;
 }
