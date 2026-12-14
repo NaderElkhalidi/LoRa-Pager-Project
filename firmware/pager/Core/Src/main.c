@@ -134,36 +134,43 @@ int main(void)
   draw_string_LCD(0, 16, text1, &font_medium);
   update_LCD();
 
-
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-
 	  motor_update();
 	  button_update();
+	  radio_update();	// back to RX once a reply has finished sending
+
 	  if (button_pressed(BTN_SELECT)) {
-	      motor_start(100);
+		  motor_start(100);
 	  }
 	  if (button_pressed(BTN_UP)) {
-	      motor_start(100);
+		  motor_start(100);
 	  }
 	  if (button_pressed(BTN_DOWN)) {
-	      motor_start(100);
+		  motor_start(100);
 	  }
-	  uint8_t rx[256];
+
+	  uint8_t rx[256];	// 255 byte max packet + 1 for the '\0' end marker
 	  uint8_t len = radio_read_packet(rx);
 
-	  if (len > 4) {
-	      rx[len] = '\0';                                    // end marker for draw_string_LCD
-	      clear_LCD();                                       // wipe the old message
-	      draw_string_LCD(0, 0, (char *)&rx[4], &font_medium);   // skip the 4-byte v1 header
-	      snprintf(text, sizeof text, "Len: %d", len);
-	      draw_string_LCD(0, 30, text, &font_medium);
-	      update_LCD();
-	      motor_start(150);                                  // buzz when something arrives
+	  // only handle pages: magic byte 0xE1, type 'P', plus at least 1 character of text
+	  if ((len > 4) && (rx[0] == 0xE1) && (rx[1] == 'P')) {
+		  rx[len] = '\0';	// end marker for draw_string_LCD
+
+		  clear_LCD();	// wipe the old message
+		  draw_string_LCD(0, 0, (char *)&rx[4], &font_medium);	// skip the 4 byte header
+		  snprintf(text, sizeof text, "Len: %d", len);
+		  draw_string_LCD(0, 30, text, &font_medium);
+		  update_LCD();
+		  motor_start(150);	// buzz when a page arrives
+
+		  uint8_t reply[] = { 0xE1, 'D', rx[2], rx[3], 0, 0 };	// delivered receipt, same ID as the page
+		  HAL_Delay(60);	// give the Nucleo time to switch from TX to RX
+		  radio_send(reply, 6);
 	  }
     /* USER CODE END WHILE */
 

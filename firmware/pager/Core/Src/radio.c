@@ -11,6 +11,7 @@
 extern SUBGHZ_HandleTypeDef hsubghz;
 
 static volatile uint8_t packet_ready = 0;
+static volatile uint8_t tx_done = 0;
 
 void radio_init(void) {
 	uint8_t standby_rc[] = { 0x00 };	// standby using the RC oscillator (RM0453)
@@ -155,4 +156,38 @@ uint8_t radio_read_packet(uint8_t *buffer) {
 	HAL_SUBGHZ_ReadBuffer(&hsubghz, start_position, buffer, payload_length);
 
 	return payload_length;
+}
+
+void radio_send(uint8_t *data, uint8_t length) {
+	uint8_t standby_hse32[] = { 0x01 };	// leave RX: the radio can't start TX from continuous receive
+	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_SET_STANDBY, standby_hse32, 1);
+
+	radio_set_switch(TRANSMIT);	// antenna to the transmitter
+
+	HAL_SUBGHZ_WriteBuffer(&hsubghz, 0x00, data, length);	// load the packet at TX base address 0
+
+	uint8_t packet_params[] = { 0x00, 0x08, 0x00, length, 0x01, 0x00 };	// same as init, but payload length = this packet
+	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_SET_PACKETPARAMS, packet_params, 6);
+
+	uint8_t tx_timeout[] = { 0x02, 0xEE, 0x00 };	// 3 s safety timeout (192000 x 15.625us)
+	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_SET_TX, tx_timeout, 3);	// start transmitting, TX done interrupt follows
+
+	return;
+}
+
+void HAL_SUBGHZ_TxCpltCallback(SUBGHZ_HandleTypeDef *hsubghz) {
+	tx_done = 1;
+}
+
+void radio_update(void) {
+	if (tx_done == 1) {
+		tx_done = 0;
+
+		uint8_t packet_params[] = { 0x00, 0x08, 0x00, 0xFF, 0x01, 0x00 };	// back to max 255 byte packets for RX
+		HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_SET_PACKETPARAMS, packet_params, 6);
+
+		radio_start_recieve();	// TX finished, go back to listening
+	}
+
+	return;
 }
