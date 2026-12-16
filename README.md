@@ -1,0 +1,1 @@
+A two-way LoRa pager on a custom STM32WL PCB. All firmware is written from the datasheets: the display, button, motor and radio drivers, and the protocol. A frequency-hopping, low-power protocol is in progress.
