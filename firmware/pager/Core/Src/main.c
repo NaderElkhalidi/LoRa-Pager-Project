@@ -26,6 +26,8 @@
 #include "motor.h"
 #include "buttons.h"
 #include "radio.h"
+#include "hop.h"
+
 
 
 /* USER CODE END Includes */
@@ -126,13 +128,25 @@ int main(void)
   radio_init();
   radio_start_recieve();
 
-  char text[20];
-  char text1[20];
-  snprintf(text, sizeof text, "Mode: %d", radio_get_mode());
-  snprintf(text1, sizeof text1, "Err: %04X", radio_get_errors());
-  draw_string_LCD(0, 0, text, &font_medium);
+  char text[20];	// used by the page code in the loop
+  char text1[20];	// used by the hop test below
+
+  // ---- hop_random test: seed 0x12345678 should give 87985AA5, 155B24A3, 4820F4C4 ----
+  hop_seed(0x12345678);
+
+  uint32_t r = hop_random();
+  snprintf(text1, sizeof text1, "%08lX", r);	// number -> 8 hex characters
+  draw_string_LCD(0, 0, text1, &font_medium);
+
+  r = hop_random();
+  snprintf(text1, sizeof text1, "%08lX", r);
   draw_string_LCD(0, 16, text1, &font_medium);
-  update_LCD();
+
+  r = hop_random();
+  snprintf(text1, sizeof text1, "%08lX", r);
+  draw_string_LCD(0, 32, text1, &font_medium);
+
+  update_LCD();	// send all three lines to the screen at once
 
   /* USER CODE END 2 */
 
@@ -172,6 +186,7 @@ int main(void)
 		  HAL_Delay(60);	// give the Nucleo time to switch from TX to RX
 		  radio_send(reply, 6);
 	  }
+
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
