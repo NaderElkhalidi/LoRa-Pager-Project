@@ -131,19 +131,25 @@ int main(void)
   char text[20];	// used by the page code in the loop
   char text1[20];	// used by the hop test below
 
-  // ---- hop sequence test: seed 0x12345678 should give
-  //   15 14 13 10
-  //    3  2  1  9
-  //   12  7  8  4
-  //    0  6 11  5
+  // ---- hop frequency test: seed 0x12345678 should give
+  //   F0 C15 924400
+  //   F1 C14 923800
+  //   F2 C13 923200
+  //   F3 C10 921400
+  //   F4 C3  917200
+  //   F5 C2  916600
+  //   F6 C1  916000
+  //   F7 C9  920800
   hop_init(0x12345678);
 
-  for (int frame = 0; frame < HOP_CHANNELS; frame++) {
-	  snprintf(text1, sizeof text1, "%d", hop_channel(frame));	// channel number -> text
-	  draw_string_LCD((frame % 4) * 30, (frame / 4) * 16, text1, &font_medium);	// 4 x 4 grid
+  for (int frame = 0; frame < 8; frame++) {	// 8 lines x 16 px fills the 128 px screen
+	  uint8_t channel = hop_channel(frame);
+	  uint32_t freq_khz = hop_frequency(channel) / 1000;	// Hz -> kHz to keep the line short
+	  snprintf(text1, sizeof text1, "F%d C%-2d %lu", frame, channel, freq_khz);
+	  draw_string_LCD(0, frame * 16, text1, &font_medium);	// one frame per line
   }
 
-  update_LCD();	// send the whole grid to the screen at once
+  update_LCD();	// send all 8 lines to the screen at once
 
   /* USER CODE END 2 */
 

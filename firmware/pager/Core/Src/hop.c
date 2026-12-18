@@ -52,3 +52,9 @@ void hop_init(uint32_t seed) {
 uint8_t hop_channel(uint32_t frame) {
 	return sequence[frame % HOP_CHANNELS];	// wraps back to the start every 16 frames
 }
+
+uint32_t hop_frequency(uint8_t channel) {
+	uint32_t new_frequency = HOP_BASE_FREQ + (channel * HOP_SPACING);
+
+	return new_frequency;
+}
