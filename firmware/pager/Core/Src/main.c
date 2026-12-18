@@ -39,7 +39,11 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-
+#define NETWORK_SEED   0x12345678	// must match the base station, so both get the same hop order
+#define PARK_CHANNEL   0	// wait on this channel for the first beacon
+#define FRAME_MS       2000	// the base station hops every 2 s
+#define BEACON_AIR_MS  145	// a 9 byte beacon at SF9 takes ~145 ms on air, so it arrives 145 ms after its frame started
+#define HOP_EARLY_MS   50	// hop this long before the base station does, so we're already listening when its beacon starts
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -63,7 +67,10 @@ TIM_HandleTypeDef htim2;
 UART_HandleTypeDef huart2;
 
 /* USER CODE BEGIN PV */
-
+uint32_t sync_frame = 0;	// frame number of the last beacon we heard
+uint32_t sync_time = 0;	// HAL_GetTick() when that frame started
+uint8_t synced = 0;	// 1 once we've heard at least one beacon
+uint32_t tuned_frame = 0xFFFFFFFF;	// the frame whose channel the radio is on (none yet)
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -82,6 +89,17 @@ static void MX_SUBGHZ_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+
+// Wipe a strip of the screen back to white, so a line can be redrawn
+// (draw_string_LCD only draws the black pixels, so new text on top of old text smudges)
+static void clear_lines_LCD(int y, int height) {
+	for (int row = y; row < y + height; row++) {
+		for (int x = 0; x < 128; x++) {
+			set_pixel_LCD(x, row, LCD_WHITE);
+		}
+	}
+	return;
+}
 
 /* USER CODE END 0 */
 
@@ -126,30 +144,27 @@ int main(void)
   init_LCD();
   clear_LCD();
   radio_init();
+
+  hop_init(NETWORK_SEED);	// same seed as the base station -> same hop order
+  radio_set_frequency(hop_frequency(PARK_CHANNEL));	// park on channel 0 until a beacon arrives
   radio_start_recieve();
 
-  char text[20];	// used by the page code in the loop
-  char text1[20];	// used by the hop test below
+  char text[22];	// one 128 px line of font_medium is 21 characters, + 1 for the '\0'
 
-  // ---- hop frequency test: seed 0x12345678 should give
-  //   F0 C15 924400
-  //   F1 C14 923800
-  //   F2 C13 923200
-  //   F3 C10 921400
-  //   F4 C3  917200
-  //   F5 C2  916600
-  //   F6 C1  916000
-  //   F7 C9  920800
-  hop_init(0x12345678);
-
-  for (int frame = 0; frame < 8; frame++) {	// 8 lines x 16 px fills the 128 px screen
-	  uint8_t channel = hop_channel(frame);
-	  uint32_t freq_khz = hop_frequency(channel) / 1000;	// Hz -> kHz to keep the line short
-	  snprintf(text1, sizeof text1, "F%d C%-2d %lu", frame, channel, freq_khz);
-	  draw_string_LCD(0, frame * 16, text1, &font_medium);	// one frame per line
-  }
-
-  update_LCD();	// send all 8 lines to the screen at once
+  // Screen layout, one line every 16 px:
+  //   0  Parked ch 0          ("Hopping" once we've heard a beacon)
+  //  16  915400 kHz           (the channel we're listening on)
+  //  32  Beacon 12            (last beacon heard)
+  //  48  ch 0 flags 0
+  //  64  Now 14 ch 13         (the frame we think it is, from our own clock)
+  //  96  page text
+  // 112  Len: 8
+  snprintf(text, sizeof text, "Parked ch %d", PARK_CHANNEL);
+  draw_string_LCD(0, 0, text, &font_medium);
+  snprintf(text, sizeof text, "%lu kHz", hop_frequency(PARK_CHANNEL) / 1000);
+  draw_string_LCD(0, 16, text, &font_medium);
+  draw_string_LCD(0, 32, "Waiting for beacon", &font_medium);
+  update_LCD();
 
   /* USER CODE END 2 */
 
@@ -174,20 +189,67 @@ int main(void)
 	  uint8_t rx[256];	// 255 byte max packet + 1 for the '\0' end marker
 	  uint8_t len = radio_read_packet(rx);
 
-	  // only handle pages: magic byte 0xE1, type 'P', plus at least 1 character of text
+	  // ---- beacon: 0xE1, 'B', network ID (2 bytes), frame number (4 bytes, low byte first), flags ----
+	  if ((len >= 9) && (rx[0] == 0xE1) && (rx[1] == 'B')) {
+		  uint32_t frame = rx[4];	// lowest byte
+		  frame = frame | ((uint32_t)rx[5] << 8);
+		  frame = frame | ((uint32_t)rx[6] << 16);
+		  frame = frame | ((uint32_t)rx[7] << 24);	// highest byte
+
+		  // Lock onto the base station's clock.
+		  // The beacon went out at the start of its frame, and took BEACON_AIR_MS to arrive,
+		  // so that frame started BEACON_AIR_MS ago.
+		  sync_frame = frame;
+		  sync_time = HAL_GetTick() - BEACON_AIR_MS;
+		  synced = 1;
+		  tuned_frame = frame;	// we just heard this frame's beacon, so the radio is already on its channel
+
+		  clear_lines_LCD(32, 32);	// wipe the two beacon lines
+		  snprintf(text, sizeof text, "Beacon %lu", frame);
+		  draw_string_LCD(0, 32, text, &font_medium);
+		  snprintf(text, sizeof text, "ch %d flags %d", hop_channel(frame), rx[8]);
+		  draw_string_LCD(0, 48, text, &font_medium);
+		  update_LCD();
+	  }
+
+	  // ---- page: 0xE1, 'P', ID (2 bytes), then at least 1 character of text ----
 	  if ((len > 4) && (rx[0] == 0xE1) && (rx[1] == 'P')) {
 		  rx[len] = '\0';	// end marker for draw_string_LCD
 
-		  clear_LCD();	// wipe the old message
-		  draw_string_LCD(0, 0, (char *)&rx[4], &font_medium);	// skip the 4 byte header
+		  clear_lines_LCD(96, 32);	// wipe the old message (the lines above stay)
+		  draw_string_LCD(0, 96, (char *)&rx[4], &font_medium);	// skip the 4 byte header
 		  snprintf(text, sizeof text, "Len: %d", len);
-		  draw_string_LCD(0, 30, text, &font_medium);
+		  draw_string_LCD(0, 112, text, &font_medium);
 		  update_LCD();
 		  motor_start(150);	// buzz when a page arrives
 
 		  uint8_t reply[] = { 0xE1, 'D', rx[2], rx[3], 0, 0 };	// delivered receipt, same ID as the page
 		  HAL_Delay(60);	// give the Nucleo time to switch from TX to RX
 		  radio_send(reply, 6);
+	  }
+
+	  // ---- follow the hops: work out which frame it is from our own clock, and move the radio there ----
+	  if (synced == 1) {
+		  uint32_t elapsed = HAL_GetTick() - sync_time;	// ms since the last beacon's frame started
+		  uint32_t now_frame = sync_frame + (elapsed + HOP_EARLY_MS) / FRAME_MS;	// +1 every 2 s, HOP_EARLY_MS before the base station
+
+		  if (now_frame != tuned_frame) {	// a new frame (every 2 s): hop
+			  tuned_frame = now_frame;
+			  uint8_t channel = hop_channel(now_frame);
+
+			  radio_standby();	// the radio has to be idle to change frequency
+			  radio_set_frequency(hop_frequency(channel));
+			  radio_start_recieve();	// listen on the new channel
+
+			  clear_lines_LCD(0, 32);	// top two lines: mode and frequency
+			  draw_string_LCD(0, 0, "Hopping", &font_medium);
+			  snprintf(text, sizeof text, "%lu kHz", hop_frequency(channel) / 1000);
+			  draw_string_LCD(0, 16, text, &font_medium);
+			  clear_lines_LCD(64, 16);
+			  snprintf(text, sizeof text, "Now %lu ch %d", now_frame, channel);
+			  draw_string_LCD(0, 64, text, &font_medium);
+			  update_LCD();
+		  }
 	  }
 
     /* USER CODE END WHILE */

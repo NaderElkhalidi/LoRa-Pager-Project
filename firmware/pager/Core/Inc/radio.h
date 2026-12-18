@@ -26,5 +26,6 @@ void radio_start_recieve(void);
 uint8_t radio_read_packet(uint8_t *buffer);
 void radio_send(uint8_t *data, uint8_t length);
 void radio_update(void);
+void radio_standby(void);
 
 #endif /* INC_RADIO_H_ */

@@ -191,3 +191,10 @@ void radio_update(void) {
 
 	return;
 }
+
+void radio_standby(void) {
+	uint8_t standby_hse32[] = { 0x01 };	// standby using the TCXO: idle, ready to change frequency or start TX/RX quickly
+	HAL_SUBGHZ_ExecSetCmd(&hsubghz, RADIO_SET_STANDBY, standby_hse32, 1);
+
+	return;
+}
