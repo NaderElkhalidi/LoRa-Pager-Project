@@ -131,22 +131,19 @@ int main(void)
   char text[20];	// used by the page code in the loop
   char text1[20];	// used by the hop test below
 
-  // ---- hop_random test: seed 0x12345678 should give 87985AA5, 155B24A3, 4820F4C4 ----
-  hop_seed(0x12345678);
+  // ---- hop sequence test: seed 0x12345678 should give
+  //   15 14 13 10
+  //    3  2  1  9
+  //   12  7  8  4
+  //    0  6 11  5
+  hop_init(0x12345678);
 
-  uint32_t r = hop_random();
-  snprintf(text1, sizeof text1, "%08lX", r);	// number -> 8 hex characters
-  draw_string_LCD(0, 0, text1, &font_medium);
+  for (int frame = 0; frame < HOP_CHANNELS; frame++) {
+	  snprintf(text1, sizeof text1, "%d", hop_channel(frame));	// channel number -> text
+	  draw_string_LCD((frame % 4) * 30, (frame / 4) * 16, text1, &font_medium);	// 4 x 4 grid
+  }
 
-  r = hop_random();
-  snprintf(text1, sizeof text1, "%08lX", r);
-  draw_string_LCD(0, 16, text1, &font_medium);
-
-  r = hop_random();
-  snprintf(text1, sizeof text1, "%08lX", r);
-  draw_string_LCD(0, 32, text1, &font_medium);
-
-  update_LCD();	// send all three lines to the screen at once
+  update_LCD();	// send the whole grid to the screen at once
 
   /* USER CODE END 2 */
 
