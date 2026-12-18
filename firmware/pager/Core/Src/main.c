@@ -27,6 +27,7 @@
 #include "buttons.h"
 #include "radio.h"
 #include "hop.h"
+#include "buzzer.h"
 
 
 
@@ -166,6 +167,7 @@ int main(void)
   draw_string_LCD(0, 32, "Waiting for beacon", &font_medium);
   update_LCD();
 
+
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -178,12 +180,15 @@ int main(void)
 
 	  if (button_pressed(BTN_SELECT)) {
 		  motor_start(100);
+		  buzzer_start(2000, 50);
 	  }
 	  if (button_pressed(BTN_UP)) {
 		  motor_start(100);
+		  buzzer_start(2000, 50);
 	  }
 	  if (button_pressed(BTN_DOWN)) {
 		  motor_start(100);
+		  buzzer_start(2000, 50);
 	  }
 
 	  uint8_t rx[256];	// 255 byte max packet + 1 for the '\0' end marker
@@ -251,6 +256,7 @@ int main(void)
 			  update_LCD();
 		  }
 	  }
+	  buzzer_update();
 
     /* USER CODE END WHILE */
 
