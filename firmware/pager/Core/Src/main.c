@@ -45,6 +45,7 @@
 #define FRAME_MS       2000	// the base station hops every 2 s
 #define BEACON_AIR_MS  145	// a 9 byte beacon at SF9 takes ~145 ms on air, so it arrives 145 ms after its frame started
 #define HOP_EARLY_MS   50	// hop this long before the base station does, so we're already listening when its beacon starts
+#define MAX_MISSED     5	// give up after this many beacons missed in a row (5 x 2 s = 10 s of silence)
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -72,6 +73,8 @@ uint32_t sync_frame = 0;	// frame number of the last beacon we heard
 uint32_t sync_time = 0;	// HAL_GetTick() when that frame started
 uint8_t synced = 0;	// 1 once we've heard at least one beacon
 uint32_t tuned_frame = 0xFFFFFFFF;	// the frame whose channel the radio is on (none yet)
+uint8_t beacon_heard = 0;	// 1 if a beacon arrived during the current frame
+uint8_t missed = 0;	// how many beacons in a row we've missed
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -153,11 +156,12 @@ int main(void)
   char text[22];	// one 128 px line of font_medium is 21 characters, + 1 for the '\0'
 
   // Screen layout, one line every 16 px:
-  //   0  Parked ch 0          ("Hopping" once we've heard a beacon)
+  //   0  Parked ch 0          ("Hopping" once we've heard a beacon, "Lost sync" if beacons stop)
   //  16  915400 kHz           (the channel we're listening on)
   //  32  Beacon 12            (last beacon heard)
   //  48  ch 0 flags 0
   //  64  Now 14 ch 13         (the frame we think it is, from our own clock)
+  //  80  Missed: 0            (beacons missed in a row)
   //  96  page text
   // 112  Len: 8
   snprintf(text, sizeof text, "Parked ch %d", PARK_CHANNEL);
@@ -166,7 +170,6 @@ int main(void)
   draw_string_LCD(0, 16, text, &font_medium);
   draw_string_LCD(0, 32, "Waiting for beacon", &font_medium);
   update_LCD();
-
 
   /* USER CODE END 2 */
 
@@ -207,6 +210,7 @@ int main(void)
 		  sync_frame = frame;
 		  sync_time = HAL_GetTick() - BEACON_AIR_MS;
 		  synced = 1;
+		  beacon_heard = 1;
 		  tuned_frame = frame;	// we just heard this frame's beacon, so the radio is already on its channel
 
 		  clear_lines_LCD(32, 32);	// wipe the two beacon lines
@@ -240,20 +244,53 @@ int main(void)
 
 		  if (now_frame != tuned_frame) {	// a new frame (every 2 s): hop
 			  tuned_frame = now_frame;
-			  uint8_t channel = hop_channel(now_frame);
 
-			  radio_standby();	// the radio has to be idle to change frequency
-			  radio_set_frequency(hop_frequency(channel));
-			  radio_start_recieve();	// listen on the new channel
+			  // did a beacon arrive in the frame that's just ending?
+			  if (beacon_heard == 1) {
+				  missed = 0;	// yes: still in sync
+			  } else {
+				  missed++;	// no: one more missed in a row
+			  }
+			  beacon_heard = 0;	// always clear it, ready for the next frame
 
-			  clear_lines_LCD(0, 32);	// top two lines: mode and frequency
-			  draw_string_LCD(0, 0, "Hopping", &font_medium);
-			  snprintf(text, sizeof text, "%lu kHz", hop_frequency(channel) / 1000);
-			  draw_string_LCD(0, 16, text, &font_medium);
-			  clear_lines_LCD(64, 16);
-			  snprintf(text, sizeof text, "Now %lu ch %d", now_frame, channel);
-			  draw_string_LCD(0, 64, text, &font_medium);
-			  update_LCD();
+			  if (missed >= MAX_MISSED) {
+				  // ---- lost sync: stop hopping, go back to waiting on channel 0 like at power-up ----
+				  // (the beacon handler locks on again by itself when the next beacon arrives)
+				  synced = 0;	// stops this hop block running
+				  missed = 0;
+
+				  radio_standby();	// the radio has to be idle to change frequency
+				  radio_set_frequency(hop_frequency(PARK_CHANNEL));
+				  radio_start_recieve();	// listen on channel 0
+
+				  clear_lines_LCD(0, 32);	// top two lines: mode and frequency
+				  draw_string_LCD(0, 0, "Lost sync", &font_medium);
+				  snprintf(text, sizeof text, "%lu kHz", hop_frequency(PARK_CHANNEL) / 1000);
+				  draw_string_LCD(0, 16, text, &font_medium);
+				  clear_lines_LCD(64, 32);	// wipe the Now and Missed lines, they're meaningless now
+				  update_LCD();
+
+				  buzzer_start(800, 300);	// low beep: we've lost the base station
+			  } else {
+				  // ---- normal hop: move to this frame's channel ----
+				  uint8_t channel = hop_channel(now_frame);
+
+				  radio_standby();	// the radio has to be idle to change frequency
+				  radio_set_frequency(hop_frequency(channel));
+				  radio_start_recieve();	// listen on the new channel
+
+				  clear_lines_LCD(0, 32);	// top two lines: mode and frequency
+				  draw_string_LCD(0, 0, "Hopping", &font_medium);
+				  snprintf(text, sizeof text, "%lu kHz", hop_frequency(channel) / 1000);
+				  draw_string_LCD(0, 16, text, &font_medium);
+				  clear_lines_LCD(64, 16);
+				  snprintf(text, sizeof text, "Now %lu ch %d", now_frame, channel);
+				  draw_string_LCD(0, 64, text, &font_medium);
+				  clear_lines_LCD(80, 16);
+				  snprintf(text, sizeof text, "Missed: %d", missed);
+				  draw_string_LCD(0, 80, text, &font_medium);
+				  update_LCD();
+			  }
 		  }
 	  }
 	  buzzer_update();
@@ -740,3 +777,4 @@ void assert_failed(uint8_t *file, uint32_t line)
   /* USER CODE END 6 */
 }
 #endif /* USE_FULL_ASSERT */
+
