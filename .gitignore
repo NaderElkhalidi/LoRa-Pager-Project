@@ -1,4 +1,5 @@
 Debug/
 Release/
 *.launch
-language.settings.xml
+language.settings.xmlfirmware/pager/Debug/
+firmware/base_station/STM32CubeIDE/Debug/

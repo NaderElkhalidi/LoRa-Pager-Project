@@ -28,6 +28,8 @@
 #include "radio.h"
 #include "hop.h"
 #include "buzzer.h"
+#include "crypto.h"
+#include <string.h>
 
 
 
@@ -54,6 +56,10 @@
 /* USER CODE END PM */
 
 /* Private variables ---------------------------------------------------------*/
+CRYP_HandleTypeDef hcryp;
+__ALIGN_BEGIN static const uint32_t pKeyAES[4] __ALIGN_END = {
+                            0x00000000,0x00000000,0x00000000,0x00000000};
+
 I2C_HandleTypeDef hi2c2;
 
 LPTIM_HandleTypeDef hlptim1;
@@ -87,6 +93,7 @@ static void MX_TIM2_Init(void);
 static void MX_USART2_UART_Init(void);
 static void MX_LPTIM1_Init(void);
 static void MX_SUBGHZ_Init(void);
+static void MX_AES_Init(void);
 /* USER CODE BEGIN PFP */
 
 /* USER CODE END PFP */
@@ -143,6 +150,7 @@ int main(void)
   MX_USART2_UART_Init();
   MX_LPTIM1_Init();
   MX_SUBGHZ_Init();
+  MX_AES_Init();
   /* USER CODE BEGIN 2 */
 
   init_LCD();
@@ -162,7 +170,7 @@ int main(void)
   //  48  ch 0 flags 0
   //  64  Now 14 ch 13         (the frame we think it is, from our own clock)
   //  80  Missed: 0            (beacons missed in a row)
-  //  96  page text
+  //  96  page text (only shown if its tag checks out)
   // 112  Len: 8
   snprintf(text, sizeof text, "Parked ch %d", PARK_CHANNEL);
   draw_string_LCD(0, 0, text, &font_medium);
@@ -221,20 +229,32 @@ int main(void)
 		  update_LCD();
 	  }
 
-	  // ---- page: 0xE1, 'P', ID (2 bytes), then at least 1 character of text ----
-	  if ((len > 4) && (rx[0] == 0xE1) && (rx[1] == 'P')) {
-		  rx[len] = '\0';	// end marker for draw_string_LCD
+	  // ---- page: header (0xE1, 'P', ID 2 bytes), scrambled text (at least 1 byte), tag (TAG_LEN bytes) ----
+	  if ((len > 4 + TAG_LEN) && (rx[0] == 0xE1) && (rx[1] == 'P')) {
+		  uint8_t text_len = len - 4 - TAG_LEN;	// what's left between the header and the tag
+		  uint8_t message[256];	// the unscrambled text + its '\0'
 
-		  clear_lines_LCD(96, 32);	// wipe the old message (the lines above stay)
-		  draw_string_LCD(0, 96, (char *)&rx[4], &font_medium);	// skip the 4 byte header
-		  snprintf(text, sizeof text, "Len: %d", len);
-		  draw_string_LCD(0, 112, text, &font_medium);
-		  update_LCD();
-		  motor_start(150);	// buzz when a page arrives
+		  // The base station sealed it with the number of the frame we're in now, so we use the same
+		  // number. Only trust the text if the tag matches.
+		  if (crypto_open(&rx[0], tuned_frame, &rx[4], text_len, &rx[4 + text_len], message) == 1) {
+			  clear_lines_LCD(96, 32);	// wipe the old message (the lines above stay)
+			  draw_string_LCD(0, 96, (char *)message, &font_medium);
+			  snprintf(text, sizeof text, "Len: %d", text_len);
+			  draw_string_LCD(0, 112, text, &font_medium);
+			  update_LCD();
+			  motor_start(150);	// buzz when a page arrives
+			  buzzer_start(2700, 150);	// and beep
 
-		  uint8_t reply[] = { 0xE1, 'D', rx[2], rx[3], 0, 0 };	// delivered receipt, same ID as the page
-		  HAL_Delay(60);	// give the Nucleo time to switch from TX to RX
-		  radio_send(reply, 6);
+			  uint8_t reply[] = { 0xE1, 'D', rx[2], rx[3], 0, 0 };	// delivered receipt, same ID as the page
+			  HAL_Delay(60);	// give the Nucleo time to switch from TX to RX
+			  radio_send(reply, 6);
+		  } else {
+			  // Tag didn't match: changed, damaged, or not from our base station.
+			  // Don't show it, and don't send a receipt.
+			  clear_lines_LCD(112, 16);
+			  draw_string_LCD(0, 112, "Rejected a page", &font_medium);
+			  update_LCD();
+		  }
 	  }
 
 	  // ---- follow the hops: work out which frame it is from our own clock, and move the radio there ----
@@ -352,6 +372,39 @@ void SystemClock_Config(void)
   {
     Error_Handler();
   }
+}
+
+/**
+  * @brief AES Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_AES_Init(void)
+{
+
+  /* USER CODE BEGIN AES_Init 0 */
+
+  /* USER CODE END AES_Init 0 */
+
+  /* USER CODE BEGIN AES_Init 1 */
+
+  /* USER CODE END AES_Init 1 */
+  hcryp.Instance = AES;
+  hcryp.Init.DataType = CRYP_DATATYPE_32B;
+  hcryp.Init.KeySize = CRYP_KEYSIZE_128B;
+  hcryp.Init.pKey = (uint32_t *)pKeyAES;
+  hcryp.Init.Algorithm = CRYP_AES_ECB;
+  hcryp.Init.DataWidthUnit = CRYP_DATAWIDTHUNIT_WORD;
+  hcryp.Init.HeaderWidthUnit = CRYP_HEADERWIDTHUNIT_WORD;
+  hcryp.Init.KeyIVConfigSkip = CRYP_KEYIVCONFIG_ALWAYS;
+  if (HAL_CRYP_Init(&hcryp) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN AES_Init 2 */
+
+  /* USER CODE END AES_Init 2 */
+
 }
 
 /**
@@ -777,4 +830,3 @@ void assert_failed(uint8_t *file, uint32_t line)
   /* USER CODE END 6 */
 }
 #endif /* USE_FULL_ASSERT */
-
